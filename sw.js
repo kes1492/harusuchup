@@ -1,6 +1,6 @@
 /* 하루수첩 서비스 워커: 앱 파일을 기기에 보관하여 바로 열리고 오프라인에서도 실행되게 한다.
    Google 서버와 주고받는 요청은 건드리지 않는다. */
-const VERSION = 'harusuchup-1.0.0';
+const VERSION = 'harusuchup-1.0.1';
 const SHELL = [
   './', 'app.css', 'app.js', 'logic.js', 'config.js', 'manifest.webmanifest',
   'fonts/display.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
@@ -39,7 +39,14 @@ self.addEventListener('fetch', (e) => {
   if (url.pathname.endsWith('/config.js')) {
     e.respondWith(
       fetch(req, { cache: 'no-store' })
-        .then((res) => { if (res.ok) put(key, res.clone()); return res; })
+        .then((res) => {
+          if (!res.ok) return res;
+          put(key, res.clone());
+          /* 브라우저가 이 파일을 따로 보관해 두고 옛 값을 쓰지 않도록 한다. */
+          const headers = new Headers(res.headers);
+          headers.set('Cache-Control', 'no-store');
+          return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+        })
         .catch(() => caches.match(key).then((hit) => hit || Response.error()))
     );
     return;

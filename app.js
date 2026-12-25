@@ -6,7 +6,7 @@
   const { ymd, parseYmd, addDays, WD, pad, hm, DAY } = L;
   const $ = (id) => document.getElementById(id);
 
-  const APP_VERSION = '1.0.0';
+  const APP_VERSION = '1.0.1';
   const DRIVE = 'https://www.googleapis.com/drive/v3';
   const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
   const CAL = 'https://www.googleapis.com/calendar/v3';
@@ -1341,6 +1341,21 @@
     }
   }
 
+  /* config.js를 고친 직후에는 브라우저가 옛 파일을 잠시 보관하고 있을 수 있다.
+     클라이언트 ID가 비어 있으면 파일을 직접 다시 읽어 바로 반영한다. */
+  async function refreshConfig() {
+    if (cfgClientId || !isWebOrigin || navigator.onLine === false) return;
+    try {
+      const text = await (await fetch('config.js', { cache: 'no-store' })).text();
+      const m = /clientId:\s*"([\w.-]+\.apps\.googleusercontent\.com)"/.exec(text);
+      if (m && m[1] !== clientId) {
+        clientId = m[1];
+        store.set('hs.clientId', clientId);
+        renderBanner(); renderAgenda(); renderSync();
+      }
+    } catch (e) { /* 다음 실행 때 다시 시도 */ }
+  }
+
   /* 주기 점검: 날짜 바뀜, 연결 갱신, 다른 기기의 변경 가져오기 */
   function tick(wake) {
     const now = ymd(new Date());
@@ -1393,6 +1408,7 @@
   renderAll();
   onDraftInput();
   if (authNotice) toast(authNotice, null, 6000);
+  if (!meta.connected) refreshConfig();
 
   (async () => {
     if (authResult && authResult.fresh) {
